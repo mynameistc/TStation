@@ -24,7 +24,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.8"
+#define VERSION "0.9"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -549,11 +549,11 @@ static void draw_chrome(void) {
 	}
 	x = hint(x, cy, B_CROSS, "Select");
 	x = hint(x, cy, B_TRIANGLE, "View");
-	x = hint(x, cy, B_SQUARE, "Random");
+	x = hint(x, cy, B_SQUARE, "Game settings");
 	x = hint(x, cy, B_L1, "");
 	x -= 12;
 	x = hint(x, cy, B_R1, "Letter");
-	x = hint(x, cy, B_SELECT, "OPL");
+	x = hint(x, cy, B_SELECT, "Random");
 	hint(x, cy, B_START, "Menu");
 }
 
@@ -711,16 +711,11 @@ static void update(const PadInput *in) {
 		break;
 	case MODE_BROWSE: {
 		if (in->down & PAD_START) { settings_open_main(); break; }
-		if (in->down & PAD_SELECT) {
-			if (*opl_path) { save_state(); covers_free_all(); pad_close(); launch_opl_menu(); pad_init(); }
-			snprintf(message, sizeof(message), "OPL wasn't found. Copy OPL's ELF next to TStation as OPNPS2LD.ELF.");
-			mode = MODE_MESSAGE;
-			break;
-		}
 		if (n == 0) break;
 		if (in->down & PAD_TRIANGLE) { view = (view + 1) % VIEW_COUNT; hl_ready = false; save_state(); }
 		if (in->down & PAD_CROSS) { mode = MODE_PROMPT; prompt_t = 0; break; }
-		if (in->down & PAD_SQUARE && n > 1) {
+		if (in->down & PAD_SQUARE) { settings_open_game(sel); break; }
+		if (in->down & PAD_SELECT && n > 1) {
 			int r;
 			do r = rand() % n; while (r == sel);
 			set_sel(r);
