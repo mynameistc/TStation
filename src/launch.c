@@ -65,9 +65,11 @@ static int run_path(const char *path, int argc, char *argv[]) {
 		const char *p = path[3] == '0' ? opl_part : home_part;
 		snprintf(file, sizeof(file), "pfs:%s", path + 5);
 		snprintf(part, sizeof(part), "hdd0:%s:", p);
-		return LoadELFFromFileWithPartition(file, part, argc, argv);
+		/* the loader adds the program's own path as argv[0] itself, so pass
+		 * only the arguments after it */
+		return LoadELFFromFileWithPartition(file, part, argc - 1, argv + 1);
 	}
-	return LoadELFFromFile(arg0, argc, argv);
+	return LoadELFFromFile(arg0, argc - 1, argv + 1);
 }
 
 static int run(int argc, char *argv[]) { return run_path(opl_path, argc, argv); }

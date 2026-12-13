@@ -24,7 +24,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.6"
+#define VERSION "0.7"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
