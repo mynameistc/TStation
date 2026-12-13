@@ -13,5 +13,7 @@ int games_scan(void);          /* HDLoader games on the internal drive */
 int games_count(void);
 Game *games_get(int i);
 int games_find_id(const char *id);
+int games_rename(int i, const char *title);   /* 0 on success */
+int games_delete(int i);                      /* removes the partition */
 
 #endif

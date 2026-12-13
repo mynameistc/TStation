@@ -51,18 +51,28 @@ void launch_send_game_id(const char *id) {
 	}
 }
 
-static int run(int argc, char *argv[]) {
+static int run_path(const char *path, int argc, char *argv[]) {
+	/* make sure everything written to the hard drive is really on it */
+	fileXioDevctl("pfs:", 0x5801 /* PDIOC_CLOSEALL */, NULL, 0, NULL, 0);
+	fileXioSync("pfs0:", FXIO_WAIT);
 	/* "pfs0:/dir/OPL.ELF" -> file "pfs:/dir/OPL.ELF" on partition "hdd0:+OPL:" */
-	char file[300], part[80];
-	if (!strncmp(opl_path, "pfs", 3) && opl_path[4] == ':') {
-		const char *p = opl_path[3] == '0' ? opl_part : home_part;
-		snprintf(file, sizeof(file), "pfs:%s", opl_path + 5);
+	static char file[300], part[80], arg0[300];
+	snprintf(arg0, sizeof(arg0), "%s", path);
+	argv[0] = arg0;
+	if (!strncmp(path, "pfs", 3) && (path[3] == '0' || path[3] == '1') && path[4] == ':') {
+		const char *p = path[3] == '0' ? opl_part : home_part;
+		snprintf(file, sizeof(file), "pfs:%s", path + 5);
 		snprintf(part, sizeof(part), "hdd0:%s:", p);
-		argv[0] = opl_path;
 		return LoadELFFromFileWithPartition(file, part, argc, argv);
 	}
-	argv[0] = opl_path;
-	return LoadELFFromFile(opl_path, argc, argv);
+	return LoadELFFromFile(arg0, argc, argv);
+}
+
+static int run(int argc, char *argv[]) { return run_path(opl_path, argc, argv); }
+
+int launch_elf(const char *path) {
+	char *argv[1] = { NULL };
+	return run_path(path, 1, argv);
 }
 
 int launch_game(const char *id, unsigned lba) {

@@ -25,7 +25,10 @@ static Cover *covers = NULL;
 static int n = 0;
 static unsigned tick = 0;
 
+void covers_free_all(void);
+
 void covers_init(void) {
+	if (covers) { covers_free_all(); free(covers); covers = NULL; }
 	n = games_count();
 	covers = calloc(n ? n : 1, sizeof(Cover));
 }

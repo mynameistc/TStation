@@ -86,3 +86,37 @@ int games_find_id(const char *id) {
 		if (!strcmp(games[i].id, id)) return i;
 	return -1;
 }
+
+int games_rename(int i, const char *title) {
+	Game *g = games_get(i);
+	if (!g) return -1;
+	static u8 buf[sizeof(hddAtaTransfer_t) + 1024] __attribute__((aligned(64)));
+	hddAtaTransfer_t *args = (hddAtaTransfer_t *)buf;
+	args->lba = g->lba;
+	args->size = 2;
+	static u8 sect[1024] __attribute__((aligned(64)));
+	if (fileXioDevctl("hdd0:", HDIOC_READSECTOR, args, sizeof(hddAtaTransfer_t), sect, 1024) != 0) return -1;
+	HDLHeader *h = (HDLHeader *)sect;
+	if (h->checksum != 0xdeadfeed) return -1;
+	memset(h->gamename, 0, sizeof(h->gamename));
+	strncpy(h->gamename, title, sizeof(h->gamename) - 1);
+	args->lba = g->lba;
+	args->size = 2;
+	memcpy(args->data, sect, 1024);
+	if (fileXioDevctl("hdd0:", HDIOC_WRITESECTOR, args, sizeof(hddAtaTransfer_t) + 1024, NULL, 0) != 0) return -1;
+	snprintf(g->title, sizeof(g->title), "%s", title);
+	make_sort_key(g);
+	qsort(games, count, sizeof(Game), cmp);
+	return 0;
+}
+
+int games_delete(int i) {
+	Game *g = games_get(i);
+	if (!g) return -1;
+	char path[64];
+	snprintf(path, sizeof(path), "hdd0:%s", g->partition);
+	if (fileXioRemove(path) < 0) return -1;
+	memmove(&games[i], &games[i + 1], (count - i - 1) * sizeof(Game));
+	count--;
+	return 0;
+}

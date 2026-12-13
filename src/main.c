@@ -16,26 +16,17 @@
 #include "gfx.h"
 #include "image.h"
 #include "launch.h"
+#include "menu.h"
+#include "settings.h"
 #include "pad.h"
 #include "system.h"
 #include "text.h"
+#include "ui.h"
 
-#define VERSION "0.1"
+#define VERSION "0.2"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
-
-/* ---- theme ---------------------------------------------------------------- */
-#define C_BG_TOP     0x172556FFu
-#define C_BG_BOT     0x060A1CFFu
-#define C_ACCENT     0x4D86FFFFu
-#define C_ACCENT_DK  0x1E3A8CFFu
-#define C_TEXT       0xF2F5FFFFu
-#define C_TEXT_DIM   0xA6B1D8FFu
-#define C_PANEL_TOP  0x23336EFFu
-#define C_PANEL_BOT  0x111A3DFFu
-#define C_CASE       0x15161BFFu
-#define C_CASE_EDGE  0x34363FFFu
 
 typedef enum { VIEW_CAROUSEL = 0, VIEW_GRID, VIEW_LIST, VIEW_COUNT } View;
 typedef enum { MODE_BROWSE = 0, MODE_PROMPT, MODE_MESSAGE, MODE_CREDITS } Mode;
@@ -52,6 +43,7 @@ static GSTEXTURE *tex_icon = NULL;   /* OPL ART <ID>_ICO for the start screen */
 static int icon_for = -1;
 static char cfg_opl[200] = "";
 static bool cfg_480p = false;
+static char last_id[16] = "";
 static char state_path[200] = "";
 
 /* ---- small helpers -------------------------------------------------------- */
@@ -93,60 +85,6 @@ static void draw_game_case(int i, float x, float y, float w, float h, u8 a) {
 		return;
 	}
 	draw_case(t, x, y, w, h, WITH_ALPHA(0xFFFFFFFF, a));
-}
-
-/* ---- PS button glyphs for the hint bar ------------------------------------ */
-typedef enum { B_CROSS, B_CIRCLE, B_TRIANGLE, B_SQUARE, B_L1, B_R1, B_START, B_SELECT } Btn;
-
-static float btn_width(Btn b) {
-	switch (b) {
-	case B_L1: case B_R1: return 26;
-	case B_START: case B_SELECT: return 40;
-	default: return 18;
-	}
-}
-
-static void draw_btn(Btn b, float x, float cy) {
-	float r = 9, cx = x + r;
-	if (b <= B_SQUARE) {
-		gfx_ellipse(cx, cy, r, r, 0x0E1222FFu);
-		gfx_ellipse(cx, cy, r - 1.5f, r - 1.5f, 0x2A3150FFu);
-		float s = 4.2f;
-		switch (b) {
-		case B_CROSS:
-			gfx_line(cx - s, cy - s, cx + s, cy + s, 1.8f, 0x8DB4FFFFu);
-			gfx_line(cx - s, cy + s, cx + s, cy - s, 1.8f, 0x8DB4FFFFu);
-			break;
-		case B_CIRCLE:
-			gfx_ellipse(cx, cy, s + 0.6f, s + 0.6f, 0xFF6F7AFFu);
-			gfx_ellipse(cx, cy, s - 1.2f, s - 1.2f, 0x2A3150FFu);
-			break;
-		case B_TRIANGLE:
-			gfx_line(cx, cy - s - 0.5f, cx - s - 0.5f, cy + s * 0.7f, 1.7f, 0x5EE6AFFFu);
-			gfx_line(cx - s - 0.5f, cy + s * 0.7f, cx + s + 0.5f, cy + s * 0.7f, 1.7f, 0x5EE6AFFFu);
-			gfx_line(cx + s + 0.5f, cy + s * 0.7f, cx, cy - s - 0.5f, 1.7f, 0x5EE6AFFFu);
-			break;
-		default:
-			gfx_line(cx - s, cy - s, cx + s, cy - s, 1.7f, 0xF59AD8FFu);
-			gfx_line(cx + s, cy - s, cx + s, cy + s, 1.7f, 0xF59AD8FFu);
-			gfx_line(cx + s, cy + s, cx - s, cy + s, 1.7f, 0xF59AD8FFu);
-			gfx_line(cx - s, cy + s, cx - s, cy - s, 1.7f, 0xF59AD8FFu);
-			break;
-		}
-		return;
-	}
-	float w = btn_width(b);
-	const char *lab = b == B_L1 ? "L1" : b == B_R1 ? "R1" : b == B_START ? "START" : "SELECT";
-	gfx_round_rect(x, cy - 8, w, 16, 8, 0x2A3150FFu, 0x161B30FFu);
-	text_draw(x + w / 2, cy - 8, lab, 11, C_TEXT, ALIGN_CENTER);
-}
-
-/* draws [button] label, returns the x after it */
-static float hint(float x, float cy, Btn b, const char *label) {
-	draw_btn(b, x, cy);
-	x += btn_width(b) + 5;
-	text_draw(x, cy - 8, label, 14, C_TEXT_DIM, ALIGN_LEFT);
-	return x + text_width(label, 14) + 16;
 }
 
 /* ---- carousel (3D, projected on the CPU and drawn as flat quads) ---------- */
@@ -555,8 +493,23 @@ static void draw_chrome(void) {
 	float cy = screen_h - 22;
 	gfx_grad_v(0, screen_h - 46, screen_w, 46, WITH_ALPHA(C_BG_BOT, 0), WITH_ALPHA(C_BG_BOT, 0xE0));
 	float x = 20;
+	if (settings_active()) {
+		if (keyboard_active()) {
+			x = hint(x, cy, B_CROSS, "Type");
+			x = hint(x, cy, B_SQUARE, "Delete");
+			x = hint(x, cy, B_TRIANGLE, "Space");
+			x = hint(x, cy, B_START, "Done");
+			hint(x, cy, B_CIRCLE, "Cancel");
+		} else if (!confirm_active()) {
+			x = hint(x, cy, B_LEFTRIGHT, "Change");
+			x = hint(x, cy, B_CROSS, "Select");
+			hint(x, cy, B_CIRCLE, "Back");
+		}
+		return;
+	}
 	if (mode == MODE_PROMPT) {
 		x = hint(x, cy, B_CROSS, "Start");
+		x = hint(x, cy, B_SQUARE, "Game settings");
 		hint(x, cy, B_CIRCLE, "Back");
 		return;
 	}
@@ -571,7 +524,7 @@ static void draw_chrome(void) {
 	x -= 12;
 	x = hint(x, cy, B_R1, "Letter");
 	x = hint(x, cy, B_SELECT, "OPL");
-	hint(x, cy, B_START, "Credits");
+	hint(x, cy, B_START, "Menu");
 }
 
 /* ---- input ---------------------------------------------------------------- */
@@ -620,10 +573,12 @@ static void set_sel(int s) {
 
 static void save_state(void) {
 	Game *g = games_get(sel);
-	if (!*state_path || !g) return;
+	if (!*state_path) return;
 	FILE *f = fopen(state_path, "wb");
 	if (!f) return;
-	fprintf(f, "last=%s\nview=%d\n", g->id, (int)view);
+	static Game none;
+	if (!g) g = &none;
+	fprintf(f, "last=%s\nview=%d\nvideo=%s\n", g->id, (int)view, ts_video_480p ? "480p" : "480i");
 	fclose(f);
 }
 
@@ -633,7 +588,8 @@ static void load_state(void) {
 	char line[128];
 	while (fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
-		if (!strncmp(line, "last=", 5)) { int i = games_find_id(line + 5); if (i >= 0) sel = i; }
+		if (!strncmp(line, "last=", 5)) snprintf(last_id, sizeof(last_id), "%s", line + 5);
+		if (!strncmp(line, "video=", 6)) ts_video_480p = !strcmp(line + 6, "480p");
 		if (!strncmp(line, "view=", 5)) { int v = atoi(line + 5); if (v >= 0 && v < VIEW_COUNT) view = v; }
 	}
 	fclose(f);
@@ -656,8 +612,6 @@ static void start_selected(void) {
 	text_draw(screen_w / 2, screen_h / 2 - 20, g->title, 20, C_TEXT, ALIGN_CENTER);
 	text_draw(screen_w / 2, screen_h / 2 + 12, "Starting...", 15, C_TEXT_DIM, ALIGN_CENTER);
 	gfx_end();
-	fileXioDevctl("pfs:", 0x5801 /* PDIOC_CLOSEALL */, NULL, 0, NULL, 0);
-	fileXioSync("pfs0:", FXIO_WAIT);
 	pad_close();
 	launch_game(g->id, g->lba);
 	/* only here if loading OPL failed */
@@ -674,6 +628,10 @@ static void update(const PadInput *in) {
 	disc_angle += 3.0f;
 	if (disc_angle >= 360) disc_angle -= 360;
 
+	if (settings_active()) {
+		settings_update(in);
+		goto animate;
+	}
 	switch (mode) {
 	case MODE_MESSAGE:
 		if (in->down & (PAD_CIRCLE | PAD_CROSS | PAD_START)) mode = MODE_BROWSE;
@@ -687,10 +645,11 @@ static void update(const PadInput *in) {
 		load_icon(sel);
 		if (prompt_t < 1) prompt_t = clampf(prompt_t + 0.1f, 0, 1);
 		if (in->down & PAD_CIRCLE) mode = MODE_BROWSE;
+		else if (in->down & PAD_SQUARE) settings_open_game(sel);
 		else if (in->down & PAD_CROSS && prompt_t > 0.5f) start_selected();
 		break;
 	case MODE_BROWSE: {
-		if (in->down & PAD_START) { mode = MODE_CREDITS; credits_scroll = credits_target = 0; break; }
+		if (in->down & PAD_START) { settings_open_main(); break; }
 		if (in->down & PAD_SELECT) {
 			if (*opl_path) { save_state(); covers_free_all(); pad_close(); launch_opl_menu(); pad_init(); }
 			snprintf(message, sizeof(message), "OPL wasn't found. Copy OPL's ELF next to TStation as OPNPS2LD.ELF.");
@@ -742,6 +701,7 @@ static void update(const PadInput *in) {
 	}
 	}
 
+animate:;
 	/* animations */
 	float d = sel - car_pos;
 	car_pos += clampf(d * 0.2f, -0.6f, 0.6f);
@@ -768,9 +728,39 @@ static void draw(void) {
 	else draw_list();
 	if (mode == MODE_PROMPT) draw_prompt();
 	if (mode == MODE_CREDITS) draw_credits();
+	if (settings_active()) settings_draw();
 	if (mode == MODE_MESSAGE) draw_message();
 	draw_chrome();
 	gfx_end();
+}
+
+/* ---- what the settings screens ask for -------------------------------------------- */
+static void hook_games_changed(int keep) {
+	covers_init();
+	icon_for = -1;
+	int n = games_count();
+	sel = -1;
+	set_sel(keep < 0 ? 0 : keep >= n ? n - 1 : keep);
+	car_pos = sel < 0 ? 0 : sel;
+	if (n == 0) { sel = 0; mode = MODE_BROWSE; }
+	else if (mode == MODE_PROMPT && keep >= n) mode = MODE_BROWSE;
+}
+static void hook_message(const char *m) { snprintf(message, sizeof(message), "%s", m); mode = MODE_MESSAGE; }
+static void hook_credits(void) { mode = MODE_CREDITS; credits_scroll = credits_target = 0; }
+static void hook_tstation(void) { save_state(); }
+static void hook_launch_elf(const char *path, const char *title) {
+	save_state();
+	covers_free_all();
+	gfx_begin(C_BG_BOT);
+	draw_background();
+	text_draw(screen_w / 2, screen_h / 2 - 20, title, 20, C_TEXT, ALIGN_CENTER);
+	text_draw(screen_w / 2, screen_h / 2 + 12, "Starting...", 15, C_TEXT_DIM, ALIGN_CENTER);
+	gfx_end();
+	pad_close();
+	launch_elf(path);
+	pad_init();
+	snprintf(message, sizeof(message), "Couldn't start %s", path);
+	mode = MODE_MESSAGE;
 }
 
 static void read_config(void) {
@@ -805,8 +795,12 @@ static void fatal_screen(const char *msg) {
 int main(int argc, char *argv[]) {
 	char err[160] = "";
 	bool ok = system_init(argc > 0 ? argv[0] : "", err, sizeof(err));
-	if (ok) read_config();
-	gfx_init(cfg_480p);
+	if (ok) {
+		read_config();
+		snprintf(state_path, sizeof(state_path), "%sTSTATION.txt", opl_root);
+		load_state();
+	}
+	gfx_init(cfg_480p || ts_video_480p);
 	text_init(font_ttf, size_font_ttf);
 	if (!ok) fatal_screen(err);
 
@@ -818,9 +812,13 @@ int main(int argc, char *argv[]) {
 	games_scan();
 	covers_init();
 	launch_find_opl(cfg_opl);
-	snprintf(state_path, sizeof(state_path), "%sTSTATION.txt", opl_root);
-	load_state();
+	if (*last_id) { int i = games_find_id(last_id); if (i >= 0) sel = i; }
 	car_pos = sel;
+	settings_hooks.games_changed = hook_games_changed;
+	settings_hooks.show_message = hook_message;
+	settings_hooks.show_credits = hook_credits;
+	settings_hooks.launch_elf = hook_launch_elf;
+	settings_hooks.tstation_changed = hook_tstation;
 	srand(*(volatile unsigned *)0x10000000);   /* timer 0 count */
 
 	pad_init();

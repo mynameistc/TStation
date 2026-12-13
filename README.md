@@ -31,10 +31,21 @@ TStation reads OPL's partition setting from `hdd0:__common/OPL/conf_hdd.cfg`, li
 | Cross | Open the game | Start it |
 | Circle | | Back |
 | Triangle | Switch view (carousel, grid, list) | |
-| Square | Random game | |
+| Square | Random game | Game settings |
 | L1 / R1 | Previous / next letter | |
 | Select | Open OPL's own menu | |
-| Start | Credits | |
+| Start | Menu (settings, apps, credits) | |
+
+## Game settings and OPL options
+
+TStation edits OPL's own settings files, so OPL uses them when it starts a game:
+
+- **Game settings** (Square on a game's start screen): compatibility modes 1–6, DMA mode, alternative startup file, virtual memory cards, GSM video mode, cheats, PADEMU, parental lock. Saved to `CFG/<game ID>.cfg` on the OPL partition. GSM, cheats and PADEMU can use the shared defaults or this game's own values, like in OPL.
+- **Rename / delete** a game from the same screen.
+- **Menu → Settings** (Start): default GSM / cheats / PADEMU for all games (`conf_game.cfg`), PS2 logo and hard drive spin-down (`conf_opl.cfg`), and TStation's 480p picture.
+- **Menu → Apps**: OPL's app list (`conf_apps.cfg` and `APPS/<folder>/title.cfg`).
+
+OPL's settings files are used from a memory card's `OPL` folder if it has `conf_opl.cfg` there (as OPL does), otherwise from the OPL partition.
 
 ## Settings (`tstation.cfg`)
 
