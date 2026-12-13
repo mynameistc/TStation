@@ -13,7 +13,11 @@ Every push to `main` builds `TStation.zip` and puts it on the **Latest build** r
 - A PS2 with the internal hard drive (APA format), games installed in HDLoader format (the way OPL, HDL Dump and OPL Manager install them).
 - FreeMcBoot on the hard drive (or anything else that can start an ELF from it).
 - OPL. Any recent build that can start hard-drive games works, because TStation sends the MemCard PRO 2 game ID itself.
-- Covers in OPL's `ART` folder on the OPL partition (`ART/<game ID>_COV.png` or `.jpg`), for example from OPL Manager. `<game ID>_ICO` is shown in the middle of the spinning disc if you have it.
+- Art in OPL's `ART` folder on the OPL partition, for example from OPL Manager (png or jpg):
+  - `<game ID>_COV`: front cover (everywhere)
+  - `<game ID>_LAB`: spine (on the carousel's side-on cases)
+  - `<game ID>_COV2`: back cover (Triangle on the start screen turns the case round)
+  - `<game ID>_ICO`: disc art, spun on the start screen (a square icon is shown in the middle of a plain disc instead)
 
 ## Install
 

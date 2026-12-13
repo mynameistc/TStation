@@ -18,6 +18,7 @@ enum { C_UNLOADED = 0, C_LOADED, C_MISSING };
 typedef struct {
 	unsigned char state;
 	GSTEXTURE *tex;
+	GSTEXTURE *spine;   /* ART/<ID>_LAB: the case's spine label */
 	unsigned loaded_at;
 } Cover;
 
@@ -33,16 +34,24 @@ void covers_init(void) {
 	covers = calloc(n ? n : 1, sizeof(Cover));
 }
 
-static void load(int i) {
+/* looks in the game's own device first, then the hard drive's OPL folder */
+GSTEXTURE *art_load(int i, const char *kind, int max_h) {
 	Game *g = games_get(i);
+	if (!g) return NULL;
 	char base[200];
-	snprintf(base, sizeof(base), "%sART/%s_COV", games_root(g), g->id);
-	covers[i].tex = image_load(base, 300);
-	if (!covers[i].tex && g->dev != DEV_HDD) {
-		snprintf(base, sizeof(base), "%sART/%s_COV", opl_root, g->id);
-		covers[i].tex = image_load(base, 300);
+	snprintf(base, sizeof(base), "%sART/%s_%s", games_root(g), g->id, kind);
+	GSTEXTURE *t = image_load(base, max_h);
+	if (!t && g->dev != DEV_HDD) {
+		snprintf(base, sizeof(base), "%sART/%s_%s", opl_root, g->id, kind);
+		t = image_load(base, max_h);
 	}
-	covers[i].state = covers[i].tex ? C_LOADED : C_MISSING;
+	return t;
+}
+
+static void load(int i) {
+	covers[i].tex = art_load(i, "COV", 300);
+	covers[i].spine = art_load(i, "LAB", 300);
+	covers[i].state = (covers[i].tex || covers[i].spine) ? C_LOADED : C_MISSING;
 	covers[i].loaded_at = tick;
 }
 
@@ -52,7 +61,8 @@ void covers_update(int focus, int lo, int hi) {
 	for (int i = 0; i < n; i++)
 		if (covers[i].state == C_LOADED && (i < lo - KEEP_MARGIN || i > hi + KEEP_MARGIN)) {
 			gfx_tex_free(covers[i].tex);
-			covers[i].tex = NULL;
+			gfx_tex_free(covers[i].spine);
+			covers[i].tex = covers[i].spine = NULL;
 			covers[i].state = C_UNLOADED;
 		}
 	if (lo < 0) lo = 0;
@@ -66,6 +76,11 @@ void covers_update(int focus, int lo, int hi) {
 	}
 }
 
+GSTEXTURE *covers_get_spine(int i) {
+	if (!covers || i < 0 || i >= n || covers[i].state != C_LOADED) return NULL;
+	return covers[i].spine;
+}
+
 GSTEXTURE *covers_get(int i, float *fade) {
 	if (!covers || i < 0 || i >= n || covers[i].state != C_LOADED) { if (fade) *fade = 0; return NULL; }
 	if (fade) {
@@ -77,8 +92,8 @@ GSTEXTURE *covers_get(int i, float *fade) {
 
 void covers_free_all(void) {
 	for (int i = 0; i < n; i++) {
-		if (covers[i].state == C_LOADED) gfx_tex_free(covers[i].tex);
-		covers[i].tex = NULL;
+		if (covers[i].state == C_LOADED) { gfx_tex_free(covers[i].tex); gfx_tex_free(covers[i].spine); }
+		covers[i].tex = covers[i].spine = NULL;
 		covers[i].state = C_UNLOADED;
 	}
 }

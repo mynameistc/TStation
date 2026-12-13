@@ -24,7 +24,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.4"
+#define VERSION "0.5"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -40,7 +40,10 @@ static unsigned sel_frames = 0;      /* frames since the selection changed (marq
 static char message[256] = "";
 static float prompt_t = 0;
 static float disc_angle = 0;
-static GSTEXTURE *tex_icon = NULL;   /* OPL ART <ID>_ICO for the start screen */
+static GSTEXTURE *tex_icon = NULL;   /* OPL ART <ID>_ICO: the disc art (OPL Manager's "Disc") */
+static GSTEXTURE *tex_back = NULL;   /* <ID>_COV2: back cover */
+static bool icon_is_disc = false;
+static float flip_t = 0, flip_target = 0;
 static int icon_for = -1;
 static char cfg_opl[200] = "", cfg_neutrino[200] = "";
 static bool cfg_480p = false;
@@ -174,8 +177,11 @@ static void draw_case3d(int idx, float k, bool reflection) {
 	V3 etl = { RX(sx, fz), ytop, RZ(sx, fz) }, ebl = { RX(sx, fz), ybot, RZ(sx, fz) };
 	u8 ra = reflection ? a / 5 : a;
 	if (fabsf(k) > 0.02f) {
-		if (k > 0) quad3d(NULL, stl, etl, sbl, ebl, 0, WITH_ALPHA(0x2A2D38FF, ra), WITH_ALPHA(0x101117FF, ra), false);
-		else quad3d(NULL, etl, stl, ebl, sbl, 0, WITH_ALPHA(0x2A2D38FF, ra), WITH_ALPHA(0x101117FF, ra), false);
+		/* the spine label when there is one (ART/<ID>_LAB), plain plastic otherwise */
+		GSTEXTURE *sp = covers_get_spine(idx);
+		rgba st = WITH_ALPHA(0xD8D8D8FF, ra);
+		if (k > 0) quad3d(sp, stl, etl, sbl, ebl, st, WITH_ALPHA(0x2A2D38FF, ra), WITH_ALPHA(0x101117FF, ra), reflection);
+		else quad3d(sp, etl, stl, ebl, sbl, st, WITH_ALPHA(0x2A2D38FF, ra), WITH_ALPHA(0x101117FF, ra), reflection);
 	}
 	quad3d(NULL, ftl, ftr, fbl, fbr, 0, WITH_ALPHA(C_CASE_EDGE, ra), WITH_ALPHA(C_CASE, ra), false);
 	/* the cover, set slightly into the case */
@@ -344,22 +350,29 @@ static void update_list_scroll(void) {
 static void load_icon(int idx) {
 	if (icon_for == idx) return;
 	gfx_tex_free(tex_icon);
-	tex_icon = NULL;
+	gfx_tex_free(tex_back);
+	tex_icon = tex_back = NULL;
+	icon_is_disc = false;
+	flip_t = flip_target = 0;
 	icon_for = idx;
-	Game *g = games_get(idx);
-	if (!g) return;
-	char base[200];
-	snprintf(base, sizeof(base), "%sART/%s_ICO", games_root(g), g->id);
-	tex_icon = image_load(base, 128);
-	if (!tex_icon && g->dev != DEV_HDD) {
-		snprintf(base, sizeof(base), "%sART/%s_ICO", opl_root, g->id);
-		tex_icon = image_load(base, 128);
+	tex_icon = art_load(idx, "ICO", 256);
+	tex_back = art_load(idx, "COV2", 300);
+	if (tex_icon) {
+		/* round disc art has see-through corners; a square icon doesn't */
+		const unsigned char *px = (const unsigned char *)tex_icon->Mem;
+		int w = tex_icon->Width, h = tex_icon->Height;
+		icon_is_disc = w >= 48 && px[(1 * w + 1) * 4 + 3] < 8 && px[((h - 2) * w + (w - 2)) * 4 + 3] < 8;
 	}
 }
 
 /* a DVD, spinning: silver rings, a moving sheen and the game's icon */
 static void draw_disc(float cx, float cy, float r, float ang, u8 a) {
 	gfx_ellipse(cx + 3, cy + 4, r, r, WITH_ALPHA(0x000000FF, a / 4));
+	if (tex_icon && icon_is_disc) {
+		/* the game's real disc art, spinning */
+		gfx_tex_rot(tex_icon, cx, cy, r * 2, r * 2, ang, WITH_ALPHA(0xFFFFFFFF, a));
+		return;
+	}
 	gfx_ellipse(cx, cy, r, r, WITH_ALPHA(0xC9CDD8FF, a));
 	gfx_ellipse(cx, cy, r * 0.97f, r * 0.97f, WITH_ALPHA(0xA9B0C2FF, a));
 	/* rainbow-ish sheen that turns with the disc */
@@ -406,7 +419,11 @@ static void draw_prompt(void) {
 	/* the disc slides halfway out from behind the case, spinning */
 	float dr = cw * 0.46f;
 	draw_disc(cx + cw * 0.5f * e, cy + bob - 6, dr, disc_angle, a);
-	draw_game_case(sel, cx - cw / 2, cy - ch / 2 + bob - 6, cw, ch, a);
+	/* Triangle turns the case round to show the back cover */
+	float turn = fabsf(cosf(flip_t * (float)M_PI));
+	float fw = cw * (turn < 0.02f ? 0.02f : turn);
+	if (flip_t < 0.5f) draw_game_case(sel, cx - fw / 2, cy - ch / 2 + bob - 6, fw, ch, a);
+	else draw_case(tex_back, cx - fw / 2, cy - ch / 2 + bob - 6, fw, ch, WITH_ALPHA(0xFFFFFFFF, a));
 
 	float tx = 370, tw = screen_w - tx - 30;
 	float ty = 90 + (1 - e) * 20;
@@ -521,6 +538,7 @@ static void draw_chrome(void) {
 	if (mode == MODE_PROMPT) {
 		x = hint(x, cy, B_CROSS, "Start");
 		x = hint(x, cy, B_SQUARE, "Game settings");
+		if (tex_back) x = hint(x, cy, B_TRIANGLE, flip_target > 0.5f ? "Front" : "Back cover");
 		hint(x, cy, B_CIRCLE, "Back");
 		return;
 	}
@@ -665,6 +683,7 @@ static void update(const PadInput *in) {
 	text_frame();
 	int n = games_count();
 	disc_angle += 3.0f;
+	flip_t += clampf((flip_target - flip_t) * 0.18f, -0.06f, 0.06f);
 	if (disc_angle >= 360) disc_angle -= 360;
 
 	if (settings_active()) {
@@ -686,6 +705,7 @@ static void update(const PadInput *in) {
 		if (prompt_t < 1) prompt_t = clampf(prompt_t + 0.1f, 0, 1);
 		if (in->down & PAD_CIRCLE) mode = MODE_BROWSE;
 		else if (in->down & PAD_SQUARE) settings_open_game(sel);
+		else if (in->down & PAD_TRIANGLE && tex_back) flip_target = flip_target > 0.5f ? 0 : 1;
 		else if (in->down & PAD_CROSS && prompt_t > 0.5f) start_selected();
 		break;
 	case MODE_BROWSE: {
