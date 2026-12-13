@@ -8,7 +8,7 @@
 /* Each string is rendered once with FreeType into a white texture, then drawn
  * tinted. Entries are reused until they age out. */
 
-#define CACHE_SIZE 72
+#define CACHE_SIZE 256
 #define KEY_MAX    160
 
 typedef struct {
@@ -59,6 +59,8 @@ static Entry *render(const char *s, int size) {
 		else if (!oldest || e->last < oldest->last) oldest = e;
 	}
 	Entry *e = free_slot ? free_slot : oldest;
+	/* never reuse a texture already drawn this frame: the GS hasn't drawn it yet */
+	if (!free_slot && oldest->last == frame) return NULL;
 	if (e->used) { gfx_tex_free(e->tex); e->tex = NULL; e->used = false; }
 
 	FT_Set_Pixel_Sizes(face, 0, size);
