@@ -17,13 +17,14 @@
 #include "image.h"
 #include "launch.h"
 #include "menu.h"
+#include "oplcfg.h"
 #include "settings.h"
 #include "pad.h"
 #include "system.h"
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.3"
+#define VERSION "0.4"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -44,6 +45,8 @@ static int icon_for = -1;
 static char cfg_opl[200] = "", cfg_neutrino[200] = "";
 static bool cfg_480p = false;
 static char last_id[16] = "";
+static bool wants_neutrino(const Game *g);
+static int where_for = -1;   /* start screen: which game the loader line is for */
 static char state_path[200] = "";
 
 /* ---- small helpers -------------------------------------------------------- */
@@ -414,7 +417,9 @@ static void draw_prompt(void) {
 	text_draw(tx + 10, y + 4, g->id, 14, WITH_ALPHA(C_TEXT, a), ALIGN_LEFT);
 	y += 34;
 	char where[96];
-	snprintf(where, sizeof(where), "%s%s", games_device_name(g), g->dev == DEV_MMCE ? "  (starts with Neutrino)" : "");
+	static bool where_neutrino = false;
+	if (where_for != sel) { where_for = sel; where_neutrino = wants_neutrino(g); }
+	snprintf(where, sizeof(where), "%s  -  starts with %s", games_device_name(g), where_neutrino ? "Neutrino" : "OPL");
 	text_draw_fit(tx, y, where, 13, WITH_ALPHA(C_TEXT_DIM, a), ALIGN_LEFT, tw);
 
 	float by = 286, bw = (tw - 12) / 2;
@@ -604,16 +609,28 @@ static void load_state(void) {
 	fclose(f);
 }
 
+/* the per-game loader choice, kept in the game's OPL settings file */
+static bool wants_neutrino(const Game *g) {
+	if (g->dev == DEV_MMCE) return true;
+	static Cfg c;
+	char path[220];
+	snprintf(path, sizeof(path), "%sCFG/%s.cfg", games_root(g), g->id);
+	if (!cfg_load(&c, path)) return false;
+	const char *v = cfg_get(&c, "$TStationLoader");
+	return v && !strcmp(v, "neutrino");
+}
+
 static void start_selected(void) {
 	Game *g = games_get(sel);
 	if (!g) return;
-	if (g->dev == DEV_MMCE && !*neutrino_path) {
+	bool neutrino = wants_neutrino(g);
+	if (neutrino && !*neutrino_path) {
 		snprintf(message, sizeof(message),
 		         "Neutrino wasn't found. Put Neutrino's folder on the MemCard PRO 2 as /neutrino/ (with neutrino.elf), or set neutrino= in tstation.cfg.");
 		mode = MODE_MESSAGE;
 		return;
 	}
-	if (g->dev != DEV_MMCE && !*opl_path) {
+	if (!neutrino && !*opl_path) {
 		snprintf(message, sizeof(message),
 		         "OPL wasn't found. Copy OPL's ELF next to TStation as OPNPS2LD.ELF, or set opl= in tstation.cfg.");
 		mode = MODE_MESSAGE;
@@ -628,12 +645,17 @@ static void start_selected(void) {
 	text_draw(screen_w / 2, screen_h / 2 + 12, "Starting...", 15, C_TEXT_DIM, ALIGN_CENTER);
 	gfx_end();
 	pad_close();
-	if (g->dev == DEV_USB) launch_usb_game(g->id, g->file, g->cd);
-	else if (g->dev == DEV_MMCE) launch_neutrino_game(g->id, g->path, "mmce");
-	else launch_game(g->id, g->lba);
+	if (g->dev == DEV_MMCE) launch_neutrino_game(g->id, g->path, "mmce");
+	else if (g->dev == DEV_USB) {
+		if (neutrino) launch_neutrino_game(g->id, g->path, "usb");
+		else launch_usb_game(g->id, g->file, g->cd);
+	} else {
+		if (neutrino) launch_neutrino_hdl(g->id, g->partition);
+		else launch_game(g->id, g->lba);
+	}
 	/* only here if loading failed */
 	pad_init();
-	snprintf(message, sizeof(message), "Couldn't start %s", g->dev == DEV_MMCE ? neutrino_path : opl_path);
+	snprintf(message, sizeof(message), "Couldn't start %s", neutrino ? neutrino_path : opl_path);
 	mode = MODE_MESSAGE;
 }
 
@@ -647,6 +669,7 @@ static void update(const PadInput *in) {
 
 	if (settings_active()) {
 		settings_update(in);
+		where_for = -1;
 		goto animate;
 	}
 	switch (mode) {

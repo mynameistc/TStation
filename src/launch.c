@@ -125,6 +125,16 @@ int launch_neutrino_game(const char *id, const char *iso_path, const char *bsd) 
 	return run_path(neutrino_path, 4, argv);
 }
 
+int launch_neutrino_hdl(const char *id, const char *partition) {
+	if (!*neutrino_path) return -1;
+	launch_send_game_id(id);
+	/* as NHDDL starts HDLoader games: ATA device, HDL file system */
+	static char a_dvd[80];
+	snprintf(a_dvd, sizeof(a_dvd), "-dvd=hdl:%s", partition);
+	char *argv[4] = { NULL, "-bsd=ata", "-bsdfs=hdl", a_dvd };
+	return run_path(neutrino_path, 4, argv);
+}
+
 int launch_opl_menu(void) {
 	char *argv[1] = { NULL };
 	return run(1, argv);

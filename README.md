@@ -50,6 +50,7 @@ Network (SMB) games can't be started directly by either OPL or Neutrino, so TSta
 TStation edits OPL's own settings files, so OPL uses them when it starts a game:
 
 - **Game settings** (Square on a game's start screen): compatibility modes 1–6, DMA mode, alternative startup file, virtual memory cards, GSM video mode, cheats, PADEMU, parental lock. Saved to `CFG/<game ID>.cfg` on the OPL partition. GSM, cheats and PADEMU can use the shared defaults or this game's own values, like in OPL.
+- **Loader**: start a hard drive or USB game with OPL (default) or Neutrino. Neutrino runs some games OPL can't; OPL's GSM, cheats, PADEMU and compatibility modes don't apply to it. Saved as `$TStationLoader` in the game's CFG file (OPL ignores it). Neutrino needs to be on the MemCard PRO 2's SD (`/neutrino/`) or a memory card.
 - **Rename / delete** a game from the same screen.
 - **Menu → Settings** (Start): default GSM / cheats / PADEMU for all games (`conf_game.cfg`), PS2 logo and hard drive spin-down (`conf_opl.cfg`), and TStation's 480p picture.
 - **Menu → Apps**: OPL's app list (`conf_apps.cfg` and `APPS/<folder>/title.cfg`).

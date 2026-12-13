@@ -8,6 +8,7 @@ extern char neutrino_path[256];
 bool launch_find_neutrino(const char *configured);
 int launch_usb_game(const char *id, const char *file, int cd);
 int launch_neutrino_game(const char *id, const char *iso_path, const char *bsd);
+int launch_neutrino_hdl(const char *id, const char *partition);
 
 bool launch_find_opl(const char *configured);
 void launch_send_game_id(const char *id);

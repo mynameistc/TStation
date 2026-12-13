@@ -55,6 +55,7 @@ static void mkdir_p(const char *dir) { fileXioMkdir(dir, 0777); }
 
 /* ---- shared value lists ------------------------------------------------------ */
 static const char *SOURCE_NAMES[] = { "Default settings", "This game only", NULL };
+static const char *LOADER_NAMES[] = { "OPL", "Neutrino", NULL };
 static const char *DMA_NAMES[] = { "MDMA 0", "MDMA 1", "MDMA 2", "UDMA 0", "UDMA 1", "UDMA 2", "UDMA 3", "UDMA 4", NULL };
 static const char *GSM_NAMES[] = {
 	"NTSC", "NTSC Non Interlaced", "PAL", "PAL Non Interlaced", "PAL @60Hz", "PAL @60Hz Non Interlaced",
@@ -156,7 +157,7 @@ static void add_pad(Menu *m, Extras *e) {
 static int g_index = -1;
 static Cfg g_cfg, g_global;
 static char g_cfg_path[200], g_global_path[200];
-static int g_compat[6], g_dma, g_vmc1, g_vmc2, g_parental;
+static int g_compat[6], g_dma, g_vmc1, g_vmc2, g_parental, g_loader;
 static int g_gsm_src, g_cht_src, g_pad_src;
 static Extras g_ex;
 static char g_alt[64];
@@ -201,6 +202,8 @@ static void save_game(void) {
 	if (g_vmc1) cfg_set(&g_cfg, "$VMC_0", vmc_names[g_vmc1]); else cfg_remove(&g_cfg, "$VMC_0");
 	if (g_vmc2) cfg_set(&g_cfg, "$VMC_1", vmc_names[g_vmc2]); else cfg_remove(&g_cfg, "$VMC_1");
 	set_or_remove(&g_cfg, "$ParentalLock", g_parental ? 1 : 0);
+	/* TStation's own key; OPL ignores it */
+	if (g_loader) cfg_set(&g_cfg, "$TStationLoader", "neutrino"); else cfg_remove(&g_cfg, "$TStationLoader");
 	if (*g_alt) cfg_set(&g_cfg, "$AltStartup", g_alt); else cfg_remove(&g_cfg, "$AltStartup");
 
 	/* GSM, cheats and PADEMU: this game's own values, or the shared defaults */
@@ -347,6 +350,8 @@ void settings_open_game(int idx) {
 	g_vmc1 = vmc_find(cfg_get(&g_cfg, "$VMC_0"));
 	g_vmc2 = vmc_find(cfg_get(&g_cfg, "$VMC_1"));
 	g_parental = cfg_get_int(&g_cfg, "$ParentalLock", 0);
+	const char *ld = cfg_get(&g_cfg, "$TStationLoader");
+	g_loader = ld && !strcmp(ld, "neutrino");
 	const char *alt = cfg_get(&g_cfg, "$AltStartup");
 	snprintf(g_alt, sizeof(g_alt), "%s", alt ? alt : "");
 	g_gsm_src = cfg_get_int(&g_cfg, "$GSMSource", 0) == 1;
@@ -357,6 +362,9 @@ void settings_open_game(int idx) {
 
 	depth = 0;
 	Menu *m = push(g->title, close_game);
+	menu_header(m, "Loader");
+	menu_enum(m, "Start with", &g_loader, LOADER_NAMES,
+	          "Neutrino can run some games OPL can't. With Neutrino, OPL's settings below (GSM, cheats, PADEMU, modes) don't apply.");
 	menu_header(m, "Compatibility");
 	menu_toggle(m, "Mode 1: Accurate reads", &g_compat[0], "Reads the disc at the real drive's speed. Fixes some games that freeze.");
 	menu_toggle(m, "Mode 2: Synchronous mode", &g_compat[1], "A different way of reading data. Try it if a game hangs while loading.");
