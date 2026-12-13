@@ -12,6 +12,7 @@ typedef struct {
 	void (*show_credits)(void);
 	void (*launch_elf)(const char *path, const char *title);
 	void (*tstation_changed)(void);           /* TStation's own options */
+	void (*exit_app)(void);                   /* back to the FreeMcBoot menu */
 } SettingsHooks;
 
 extern SettingsHooks settings_hooks;

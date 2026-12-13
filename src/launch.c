@@ -6,6 +6,7 @@
 #include <kernel.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #define NEWLIB_PORT_AWARE
@@ -133,6 +134,20 @@ int launch_neutrino_hdl(const char *id, const char *partition) {
 	snprintf(a_dvd, sizeof(a_dvd), "-dvd=hdl:%s", partition);
 	char *argv[4] = { NULL, "-bsd=ata", "-bsdfs=hdl", a_dvd };
 	return run_path(neutrino_path, 4, argv);
+}
+
+/* Back to the system menu: starting OSDSYS brings FreeMcBoot back up, the
+ * same as switching on. A path set with exit= in tstation.cfg is used instead. */
+void launch_exit(const char *exit_path) {
+	fileXioDevctl("pfs:", 0x5801 /* PDIOC_CLOSEALL */, NULL, 0, NULL, 0);
+	fileXioSync("pfs0:", FXIO_WAIT);
+	if (exit_path && *exit_path && strcasecmp(exit_path, "rom0:OSDSYS")) {
+		launch_elf(exit_path);
+		return;   /* only if that failed */
+	}
+	fileXioUmount("pfs0:");
+	fileXioUmount("pfs1:");
+	LoadExecPS2("rom0:OSDSYS", 0, NULL);
 }
 
 int launch_opl_menu(void) {

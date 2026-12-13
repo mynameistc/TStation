@@ -38,7 +38,7 @@ TStation reads OPL's partition setting from `hdd0:__common/OPL/conf_hdd.cfg`, li
 | Square | Random game | Game settings |
 | L1 / R1 | Previous / next letter | |
 | Select | Open OPL's own menu | |
-| Start | Menu (settings, apps, credits) | |
+| Start | Menu (settings, apps, credits, exit) | |
 
 ## USB and MemCard PRO 2 games
 
@@ -65,6 +65,7 @@ OPL's settings files are used from a memory card's `OPL` folder if it has `conf_
 
 - `opl=` where OPL is (see the comments in the file).
 - `video=480p` for a progressive picture.
+- `exit=` what **Menu → Exit to main menu** starts (default `rom0:OSDSYS`, which brings back FreeMcBoot).
 
 ## Credits
 

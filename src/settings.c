@@ -513,10 +513,17 @@ static void act_credits(int arg) {
 	if (settings_hooks.show_credits) settings_hooks.show_credits();
 }
 
+static void act_exit(int arg) {
+	(void)arg;
+	depth = 0;
+	if (settings_hooks.exit_app) settings_hooks.exit_app();
+}
+
 void settings_open_main(void) {
 	depth = 0;
 	Menu *m = push("TStation", NULL);
 	menu_action(m, "Settings", open_settings, 0, "Default game settings, OPL options and TStation's picture.");
 	menu_action(m, "Apps", open_apps, 0, "Programs from OPL's app list.");
 	menu_action(m, "Credits", act_credits, 0, NULL);
+	menu_action(m, "Exit to main menu", act_exit, 0, "Leaves TStation and goes back to the FreeMcBoot menu.");
 }

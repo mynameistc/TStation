@@ -24,7 +24,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.5"
+#define VERSION "0.6"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -45,7 +45,7 @@ static GSTEXTURE *tex_back = NULL;   /* <ID>_COV2: back cover */
 static bool icon_is_disc = false;
 static float flip_t = 0, flip_target = 0;
 static int icon_for = -1;
-static char cfg_opl[200] = "", cfg_neutrino[200] = "";
+static char cfg_opl[200] = "", cfg_neutrino[200] = "", cfg_exit[200] = "";
 static bool cfg_480p = false;
 static char last_id[16] = "";
 static bool wants_neutrino(const Game *g);
@@ -808,6 +808,19 @@ static void hook_games_changed(int keep) {
 static void hook_message(const char *m) { snprintf(message, sizeof(message), "%s", m); mode = MODE_MESSAGE; }
 static void hook_credits(void) { mode = MODE_CREDITS; credits_scroll = credits_target = 0; }
 static void hook_tstation(void) { save_state(); }
+static void hook_exit(void) {
+	save_state();
+	covers_free_all();
+	gfx_begin(C_BG_BOT);
+	draw_background();
+	gfx_end();
+	pad_close();
+	launch_exit(cfg_exit);
+	pad_init();
+	snprintf(message, sizeof(message), "Couldn't start %s", cfg_exit);
+	mode = MODE_MESSAGE;
+}
+
 static void hook_launch_elf(const char *path, const char *title) {
 	save_state();
 	covers_free_all();
@@ -836,6 +849,7 @@ static void read_config(void) {
 			line[strcspn(line, "\r\n")] = 0;
 			if (!strncmp(line, "opl=", 4)) snprintf(cfg_opl, sizeof(cfg_opl), "%s", line + 4);
 			if (!strncmp(line, "neutrino=", 9)) snprintf(cfg_neutrino, sizeof(cfg_neutrino), "%s", line + 9);
+			if (!strncmp(line, "exit=", 5)) snprintf(cfg_exit, sizeof(cfg_exit), "%s", line + 5);
 			if (!strncmp(line, "video=", 6)) cfg_480p = !strcmp(line + 6, "480p");
 		}
 		fclose(f);
@@ -887,6 +901,7 @@ int main(int argc, char *argv[]) {
 	settings_hooks.show_credits = hook_credits;
 	settings_hooks.launch_elf = hook_launch_elf;
 	settings_hooks.tstation_changed = hook_tstation;
+	settings_hooks.exit_app = hook_exit;
 	srand(*(volatile unsigned *)0x10000000);   /* timer 0 count */
 
 	pad_init();
