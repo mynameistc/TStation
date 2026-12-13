@@ -19,6 +19,7 @@
 #define IRX(name) extern unsigned char name##_irx[]; extern unsigned int size_##name##_irx;
 IRX(iomanX) IRX(fileXio) IRX(sio2man) IRX(mcman) IRX(mcserv) IRX(padman) IRX(mmceman)
 IRX(ps2dev9) IRX(bdm) IRX(ata_bd) IRX(ps2hdd) IRX(ps2fs)
+IRX(usbd_mini) IRX(usbmass_bd_mini) IRX(bdmfs_fatfs)
 
 char opl_part[64] = "+OPL";
 char opl_root[64] = "pfs0:/";
@@ -89,6 +90,21 @@ static void parse_home(const char *argv0) {
 		return;
 	}
 	if (slash) { slash[1] = 0; snprintf(home_dir, sizeof(home_dir), "%s", tmp); }
+}
+
+/* USB drives: only loaded when USB games are switched on */
+bool system_load_usb(void) {
+	char err[64];
+	if (load("bdmfs_fatfs", bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, err, sizeof(err))) return false;
+	if (load("usbd", usbd_mini_irx, size_usbd_mini_irx, 0, NULL, err, sizeof(err))) return false;
+	if (load("usbmass", usbmass_bd_mini_irx, size_usbmass_bd_mini_irx, 0, NULL, err, sizeof(err))) return false;
+	/* give the drive a moment to show up */
+	for (int i = 0; i < 30; i++) {
+		int d = fileXioDopen("mass0:/");
+		if (d >= 0) { fileXioDclose(d); return true; }
+		usleep(100 * 1000);
+	}
+	return false;
 }
 
 bool system_init(const char *argv0, char *err, int errlen) {

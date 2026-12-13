@@ -36,8 +36,12 @@ void covers_init(void) {
 static void load(int i) {
 	Game *g = games_get(i);
 	char base[200];
-	snprintf(base, sizeof(base), "%sART/%s_COV", opl_root, g->id);
+	snprintf(base, sizeof(base), "%sART/%s_COV", games_root(g), g->id);
 	covers[i].tex = image_load(base, 300);
+	if (!covers[i].tex && g->dev != DEV_HDD) {
+		snprintf(base, sizeof(base), "%sART/%s_COV", opl_root, g->id);
+		covers[i].tex = image_load(base, 300);
+	}
 	covers[i].state = covers[i].tex ? C_LOADED : C_MISSING;
 	covers[i].loaded_at = tick;
 }

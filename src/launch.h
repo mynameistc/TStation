@@ -4,6 +4,10 @@
 #include <stdbool.h>
 
 extern char opl_path[256];
+extern char neutrino_path[256];
+bool launch_find_neutrino(const char *configured);
+int launch_usb_game(const char *id, const char *file, int cd);
+int launch_neutrino_game(const char *id, const char *iso_path, const char *bsd);
 
 bool launch_find_opl(const char *configured);
 void launch_send_game_id(const char *id);

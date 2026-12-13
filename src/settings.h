@@ -18,6 +18,7 @@ extern SettingsHooks settings_hooks;
 
 /* TStation's own options (saved with its state file) */
 extern int ts_video_480p;
+extern int ts_dev_usb, ts_dev_mmce;
 
 void settings_open_game(int game_index);
 void settings_open_main(void);

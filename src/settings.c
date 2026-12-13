@@ -21,6 +21,7 @@
 
 SettingsHooks settings_hooks;
 int ts_video_480p = 0;
+int ts_dev_usb = 0, ts_dev_mmce = 1;   /* USB is off by default: it adds a few seconds at start-up */
 
 static Menu stack[3];
 static int depth = 0;
@@ -162,12 +163,13 @@ static char g_alt[64];
 static char vmc_names_buf[32][40];
 static const char *vmc_names[34];
 static int vmc_count = 0;
+static const char *vmc_root = "";
 
 static void scan_vmcs(void) {
 	vmc_count = 0;
 	vmc_names[vmc_count++] = "Off";
 	char dir[200];
-	snprintf(dir, sizeof(dir), "%sVMC", opl_root);
+	snprintf(dir, sizeof(dir), "%sVMC", vmc_root);
 	int d = fileXioDopen(dir);
 	if (d >= 0) {
 		iox_dirent_t de;
@@ -227,7 +229,7 @@ static void save_game(void) {
 
 	if (g_cfg.dirty) {
 		char dir[200];
-		snprintf(dir, sizeof(dir), "%sCFG", opl_root);
+		snprintf(dir, sizeof(dir), "%sCFG", games_root(g));
 		mkdir_p(dir);
 		if (!cfg_save(&g_cfg, g_cfg_path) && settings_hooks.show_message)
 			settings_hooks.show_message("Couldn't save the game's settings.");
@@ -290,7 +292,7 @@ static void delete_yes(void) {
 		if (settings_hooks.show_message) settings_hooks.show_message("Couldn't delete the game.");
 		return;
 	}
-	remove(g_cfg_path);
+	if (*g_cfg_path) remove(g_cfg_path);
 	depth = 0;
 	if (settings_hooks.games_changed) settings_hooks.games_changed(g_index);
 }
@@ -313,12 +315,27 @@ static void act_reset(int arg) { (void)arg; confirm_open("Reset this game's sett
 
 static void close_game(void) { save_game(); }
 
+/* MemCard PRO 2 games start with Neutrino, so OPL's options don't apply */
+static void open_neutrino_game(Game *g) {
+	depth = 0;
+	g_cfg_path[0] = 0;
+	Menu *m = push(g->title, NULL);
+	menu_header(m, "Starts with Neutrino");
+	menu_action(m, "OPL's game settings don't apply to these games", NULL, 0,
+	            "Neutrino has its own options; TStation starts it with fast boot.");
+	menu_header(m, "Manage");
+	menu_action(m, "Rename game", act_rename, 0, "Renames the ISO file.");
+	menu_action(m, "Delete game", act_delete, 0, "Deletes the ISO file from the card.");
+}
+
 void settings_open_game(int idx) {
 	Game *g = games_get(idx);
 	if (!g) return;
 	g_index = idx;
+	if (g->dev == DEV_MMCE) { open_neutrino_game(g); return; }
+	vmc_root = games_root(g);
 	scan_vmcs();
-	snprintf(g_cfg_path, sizeof(g_cfg_path), "%sCFG/%s.cfg", opl_root, g->id);
+	snprintf(g_cfg_path, sizeof(g_cfg_path), "%sCFG/%s.cfg", games_root(g), g->id);
 	snprintf(g_global_path, sizeof(g_global_path), "%sconf_game.cfg", opl_config_dir());
 	cfg_load(&g_cfg, g_cfg_path);
 	cfg_load(&g_global, g_global_path);
@@ -382,7 +399,7 @@ void settings_open_game(int idx) {
 static Cfg d_game, d_opl;
 static char d_game_path[200], d_opl_path[200];
 static Extras d_ex;
-static int d_logo, d_spindown, d_480p;
+static int d_logo, d_spindown, d_480p, d_usb, d_mmce;
 
 static void close_defaults(void) {
 	extras_write_gsm(&d_game, &d_ex, false);
@@ -392,8 +409,10 @@ static void close_defaults(void) {
 	cfg_set_int(&d_opl, "ps2logo", d_logo);
 	cfg_set_int(&d_opl, "hdd_spindown", d_spindown);
 	if (d_opl.dirty) cfg_save(&d_opl, d_opl_path);
-	if (d_480p != ts_video_480p) {
+	if (d_480p != ts_video_480p || d_usb != ts_dev_usb || d_mmce != ts_dev_mmce) {
 		ts_video_480p = d_480p;
+		ts_dev_usb = d_usb;
+		ts_dev_mmce = d_mmce;
 		if (settings_hooks.tstation_changed) settings_hooks.tstation_changed();
 	}
 }
@@ -408,10 +427,14 @@ static void open_settings(int arg) {
 	d_logo = cfg_get_int(&d_opl, "ps2logo", 0) ? 1 : 0;
 	d_spindown = cfg_get_int(&d_opl, "hdd_spindown", 0);
 	d_480p = ts_video_480p;
+	d_usb = ts_dev_usb;
+	d_mmce = ts_dev_mmce;
 
 	Menu *m = push("Settings", close_defaults);
 	menu_header(m, "TStation");
 	menu_toggle(m, "480p picture", &d_480p, "TStation's own picture. Takes effect the next time TStation starts.");
+	menu_toggle(m, "USB games", &d_usb, "Lists ISOs in the USB drive's DVD and CD folders (started with OPL). Takes effect the next time TStation starts.");
+	menu_toggle(m, "MemCard PRO 2 games", &d_mmce, "Lists ISOs on the card's SD (started with Neutrino). Takes effect the next time TStation starts.");
 	menu_header(m, "Default game settings");
 	add_gsm(m, &d_ex);
 	add_cheats(m, &d_ex);

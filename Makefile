@@ -1,7 +1,7 @@
 EE_BIN = tstation-unpacked.elf
 EE_BIN_PACKED = TSTATION.ELF
 
-IRX_NAMES = iomanX fileXio sio2man mcman mcserv padman mmceman ps2dev9 bdm ata_bd ps2fs
+IRX_NAMES = iomanX fileXio sio2man mcman mcserv padman mmceman ps2dev9 bdm ata_bd ps2fs usbd_mini usbmass_bd_mini bdmfs_fatfs
 EE_OBJS = src/main.o src/ui.o src/menu.o src/oplcfg.o src/settings.o src/gfx.o src/text.o src/image.o src/covers.o src/games.o src/pad.o src/launch.o src/system.o \
           build/font_ttf.o build/ps2hdd_irx.o $(IRX_NAMES:%=build/%_irx.o)
 

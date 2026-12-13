@@ -14,5 +14,6 @@ extern char home_pfs_path[256];/* path inside home_part, e.g. "/TStation/" */
 /* Resets the IOP, loads TStation's drivers and mounts the drives. */
 bool system_init(const char *argv0, char *err, int errlen);
 bool file_exists(const char *path);
+bool system_load_usb(void);
 
 #endif

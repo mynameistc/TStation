@@ -13,6 +13,7 @@
 #include <io_common.h>
 
 char opl_path[256] = "";   /* "pfs0:/..." or "pfs1:/..." */
+char neutrino_path[256] = "";
 
 /* Where OPL might be. A path set in tstation.cfg (opl=...) wins. */
 bool launch_find_opl(const char *configured) {
@@ -75,6 +76,24 @@ int launch_elf(const char *path) {
 	return run_path(path, 1, argv);
 }
 
+/* Neutrino reads its own modules from its folder, so it has to be somewhere it
+ * can reach after it restarts the PS2's I/O processor: the MemCard PRO 2's SD
+ * card or a memory card is safest. */
+bool launch_find_neutrino(const char *configured) {
+	char c[300];
+	if (configured && *configured && file_exists(configured)) { snprintf(neutrino_path, sizeof(neutrino_path), "%s", configured); return true; }
+	const char *paths[] = {
+		"mmce0:/neutrino/neutrino.elf", "mmce1:/neutrino/neutrino.elf",
+		"mc0:/APPS/neutrino/neutrino.elf", "mc1:/APPS/neutrino/neutrino.elf",
+		"mc0:/NEUTRINO/NEUTRINO.ELF", "mc1:/NEUTRINO/NEUTRINO.ELF",
+		"mass0:/neutrino/neutrino.elf",
+	};
+	for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); i++)
+		if (file_exists(paths[i])) { snprintf(neutrino_path, sizeof(neutrino_path), "%s", paths[i]); return true; }
+	(void)c;
+	return false;
+}
+
 int launch_game(const char *id, unsigned lba) {
 	launch_send_game_id(id);
 	/* OPL's direct start: startup, start sector, OPL partition, "mini" */
@@ -84,6 +103,26 @@ int launch_game(const char *id, unsigned lba) {
 	snprintf(spart, sizeof(spart), "%s", opl_part);
 	char *argv[5] = { NULL, sid, slba, spart, "mini" };
 	return run(5, argv);
+}
+
+int launch_usb_game(const char *id, const char *file, int cd) {
+	launch_send_game_id(id);
+	/* OPL's direct start for USB: file name, startup, media, "bdm" */
+	static char sfile[160], sid[32];
+	snprintf(sfile, sizeof(sfile), "%s", file);
+	snprintf(sid, sizeof(sid), "%s", id);
+	char *argv[5] = { NULL, sfile, sid, cd ? "CD" : "DVD", "bdm" };
+	return run(5, argv);
+}
+
+int launch_neutrino_game(const char *id, const char *iso_path, const char *bsd) {
+	if (!*neutrino_path) return -1;
+	launch_send_game_id(id);
+	static char a_bsd[32], a_dvd[240];
+	snprintf(a_bsd, sizeof(a_bsd), "-bsd=%s", bsd);
+	snprintf(a_dvd, sizeof(a_dvd), "-dvd=%s", iso_path);
+	char *argv[4] = { NULL, a_bsd, a_dvd, "-qb" };
+	return run_path(neutrino_path, 4, argv);
 }
 
 int launch_opl_menu(void) {

@@ -23,7 +23,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.2"
+#define VERSION "0.3"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -41,7 +41,7 @@ static float prompt_t = 0;
 static float disc_angle = 0;
 static GSTEXTURE *tex_icon = NULL;   /* OPL ART <ID>_ICO for the start screen */
 static int icon_for = -1;
-static char cfg_opl[200] = "";
+static char cfg_opl[200] = "", cfg_neutrino[200] = "";
 static bool cfg_480p = false;
 static char last_id[16] = "";
 static char state_path[200] = "";
@@ -346,8 +346,12 @@ static void load_icon(int idx) {
 	Game *g = games_get(idx);
 	if (!g) return;
 	char base[200];
-	snprintf(base, sizeof(base), "%sART/%s_ICO", opl_root, g->id);
+	snprintf(base, sizeof(base), "%sART/%s_ICO", games_root(g), g->id);
 	tex_icon = image_load(base, 128);
+	if (!tex_icon && g->dev != DEV_HDD) {
+		snprintf(base, sizeof(base), "%sART/%s_ICO", opl_root, g->id);
+		tex_icon = image_load(base, 128);
+	}
 }
 
 /* a DVD, spinning: silver rings, a moving sheen and the game's icon */
@@ -409,7 +413,9 @@ static void draw_prompt(void) {
 	gfx_round_rect(tx, y, pw, 24, 12, WITH_ALPHA(C_ACCENT_DK, a), WITH_ALPHA(C_ACCENT_DK, a));
 	text_draw(tx + 10, y + 4, g->id, 14, WITH_ALPHA(C_TEXT, a), ALIGN_LEFT);
 	y += 34;
-	text_draw_fit(tx, y, g->partition, 13, WITH_ALPHA(C_TEXT_DIM, a), ALIGN_LEFT, tw);
+	char where[96];
+	snprintf(where, sizeof(where), "%s%s", games_device_name(g), g->dev == DEV_MMCE ? "  (starts with Neutrino)" : "");
+	text_draw_fit(tx, y, where, 13, WITH_ALPHA(C_TEXT_DIM, a), ALIGN_LEFT, tw);
 
 	float by = 286, bw = (tw - 12) / 2;
 	button_box(tx, by, bw, B_CROSS, "Start", 0x3FD066FFu, 0x22983FFFu, a);
@@ -578,7 +584,8 @@ static void save_state(void) {
 	if (!f) return;
 	static Game none;
 	if (!g) g = &none;
-	fprintf(f, "last=%s\nview=%d\nvideo=%s\n", g->id, (int)view, ts_video_480p ? "480p" : "480i");
+	fprintf(f, "last=%s\nview=%d\nvideo=%s\nusb=%d\nmmce=%d\n", g->id, (int)view, ts_video_480p ? "480p" : "480i",
+	        ts_dev_usb, ts_dev_mmce);
 	fclose(f);
 }
 
@@ -590,6 +597,8 @@ static void load_state(void) {
 		line[strcspn(line, "\r\n")] = 0;
 		if (!strncmp(line, "last=", 5)) snprintf(last_id, sizeof(last_id), "%s", line + 5);
 		if (!strncmp(line, "video=", 6)) ts_video_480p = !strcmp(line + 6, "480p");
+		if (!strncmp(line, "usb=", 4)) ts_dev_usb = atoi(line + 4) != 0;
+		if (!strncmp(line, "mmce=", 5)) ts_dev_mmce = atoi(line + 5) != 0;
 		if (!strncmp(line, "view=", 5)) { int v = atoi(line + 5); if (v >= 0 && v < VIEW_COUNT) view = v; }
 	}
 	fclose(f);
@@ -598,7 +607,13 @@ static void load_state(void) {
 static void start_selected(void) {
 	Game *g = games_get(sel);
 	if (!g) return;
-	if (!*opl_path) {
+	if (g->dev == DEV_MMCE && !*neutrino_path) {
+		snprintf(message, sizeof(message),
+		         "Neutrino wasn't found. Put Neutrino's folder on the MemCard PRO 2 as /neutrino/ (with neutrino.elf), or set neutrino= in tstation.cfg.");
+		mode = MODE_MESSAGE;
+		return;
+	}
+	if (g->dev != DEV_MMCE && !*opl_path) {
 		snprintf(message, sizeof(message),
 		         "OPL wasn't found. Copy OPL's ELF next to TStation as OPNPS2LD.ELF, or set opl= in tstation.cfg.");
 		mode = MODE_MESSAGE;
@@ -613,10 +628,12 @@ static void start_selected(void) {
 	text_draw(screen_w / 2, screen_h / 2 + 12, "Starting...", 15, C_TEXT_DIM, ALIGN_CENTER);
 	gfx_end();
 	pad_close();
-	launch_game(g->id, g->lba);
-	/* only here if loading OPL failed */
+	if (g->dev == DEV_USB) launch_usb_game(g->id, g->file, g->cd);
+	else if (g->dev == DEV_MMCE) launch_neutrino_game(g->id, g->path, "mmce");
+	else launch_game(g->id, g->lba);
+	/* only here if loading failed */
 	pad_init();
-	snprintf(message, sizeof(message), "Couldn't start OPL from %s", opl_path);
+	snprintf(message, sizeof(message), "Couldn't start %s", g->dev == DEV_MMCE ? neutrino_path : opl_path);
 	mode = MODE_MESSAGE;
 }
 
@@ -775,6 +792,7 @@ static void read_config(void) {
 		while (fgets(line, sizeof(line), f)) {
 			line[strcspn(line, "\r\n")] = 0;
 			if (!strncmp(line, "opl=", 4)) snprintf(cfg_opl, sizeof(cfg_opl), "%s", line + 4);
+			if (!strncmp(line, "neutrino=", 9)) snprintf(cfg_neutrino, sizeof(cfg_neutrino), "%s", line + 9);
 			if (!strncmp(line, "video=", 6)) cfg_480p = !strcmp(line + 6, "480p");
 		}
 		fclose(f);
@@ -804,14 +822,21 @@ int main(int argc, char *argv[]) {
 	text_init(font_ttf, size_font_ttf);
 	if (!ok) fatal_screen(err);
 
+	if (ts_dev_usb) {
+		gfx_begin(C_BG_BOT);
+		draw_background();
+		text_draw(screen_w / 2, screen_h / 2 - 10, "Looking for a USB drive...", 16, C_TEXT_DIM, ALIGN_CENTER);
+		gfx_end();
+		system_load_usb();
+	}
 	gfx_begin(C_BG_BOT);
 	draw_background();
 	text_draw(screen_w / 2, screen_h / 2 - 10, "Reading games...", 16, C_TEXT_DIM, ALIGN_CENTER);
 	gfx_end();
-
-	games_scan();
+	games_scan(ts_dev_usb, ts_dev_mmce);
 	covers_init();
 	launch_find_opl(cfg_opl);
+	launch_find_neutrino(cfg_neutrino);
 	if (*last_id) { int i = games_find_id(last_id); if (i >= 0) sel = i; }
 	car_pos = sel;
 	settings_hooks.games_changed = hook_games_changed;

@@ -36,6 +36,15 @@ TStation reads OPL's partition setting from `hdd0:__common/OPL/conf_hdd.cfg`, li
 | Select | Open OPL's own menu | |
 | Start | Menu (settings, apps, credits) | |
 
+## USB and MemCard PRO 2 games
+
+Switch them on in **Menu → Settings** (they take effect the next time TStation starts):
+
+- **USB games**: ISOs in the USB drive's `DVD` and `CD` folders, as OPL lays them out. They start with OPL, and their settings, covers and VMCs use the drive's `CFG`, `ART` and `VMC` folders. Off by default, because looking for a USB drive adds a few seconds at start-up.
+- **MemCard PRO 2 games**: ISOs in the card SD's `DVD` and `CD` folders (MMCE). OPL can't be told to start these directly, so TStation starts them with **Neutrino**: put Neutrino's folder on the card's SD as `/neutrino/` (with `neutrino.elf` and its modules), or set `neutrino=` in `tstation.cfg`. OPL's game settings don't apply to these games.
+
+Network (SMB) games can't be started directly by either OPL or Neutrino, so TStation doesn't list them. Open OPL with Select to play them.
+
 ## Game settings and OPL options
 
 TStation edits OPL's own settings files, so OPL uses them when it starts a game:
