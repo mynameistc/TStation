@@ -427,8 +427,19 @@ static void draw_prompt(void) {
 
 	float tx = 370, tw = screen_w - tx - 30;
 	float ty = 90 + (1 - e) * 20;
-	int lines = text_draw_wrapped(tx, ty, g->title, 22, WITH_ALPHA(C_TEXT, a), tw, 3);
-	float y = ty + lines * 28 + 10;
+	/* long names step the text down until the whole name fits in 3 lines */
+	static int title_size = 22, title_for = -1;
+	if (title_for != sel) {
+		title_for = sel;
+		static const int sizes[] = { 22, 20, 18, 16, 15 };
+		for (int k = 0; k < 5; k++) {
+			bool wide;
+			title_size = sizes[k];
+			if (text_wrap_count(g->title, title_size, tw, &wide) <= 3 && !wide) break;
+		}
+	}
+	int lines = text_draw_wrapped(tx, ty, g->title, title_size, WITH_ALPHA(C_TEXT, a), tw, 3);
+	float y = ty + lines * title_size * 1.25f + 12;
 	float pw = text_width(g->id, 14) + 20;
 	gfx_round_rect(tx, y, pw, 24, 12, WITH_ALPHA(C_ACCENT_DK, a), WITH_ALPHA(C_ACCENT_DK, a));
 	text_draw(tx + 10, y + 4, g->id, 14, WITH_ALPHA(C_TEXT, a), ALIGN_LEFT);

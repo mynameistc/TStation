@@ -192,6 +192,32 @@ int text_draw_wrapped(float x, float y, const char *s, int size, rgba color, flo
 	return lines;
 }
 
+/* How many lines s takes when wrapped to max_w, and whether any one word is too wide. */
+int text_wrap_count(const char *s, int size, float max_w, bool *word_too_wide) {
+	char line[KEY_MAX], word[KEY_MAX], tryl[KEY_MAX];
+	int lines = 0;
+	line[0] = 0;
+	if (word_too_wide) *word_too_wide = false;
+	const char *p = s;
+	while (*p) {
+		while (*p == ' ') p++;
+		int n = 0;
+		while (p[n] && p[n] != ' ' && n < KEY_MAX - 1) n++;
+		if (!n) break;
+		memcpy(word, p, n);
+		word[n] = 0;
+		p += n;
+		if (word_too_wide && text_width(word, size) > max_w) *word_too_wide = true;
+		snprintf(tryl, sizeof(tryl), "%s%s%s", line, *line ? " " : "", word);
+		if (*line && text_width(tryl, size) > max_w) {
+			lines++;
+			snprintf(line, sizeof(line), "%s", word);
+		} else snprintf(line, sizeof(line), "%s", tryl);
+	}
+	if (*line) lines++;
+	return lines;
+}
+
 void text_draw_marquee(float x, float y, const char *s, int size, rgba color, int align, float max_w, int frames) {
 	Entry *e = render(s, size);
 	if (!e) return;
