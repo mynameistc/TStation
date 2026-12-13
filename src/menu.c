@@ -136,7 +136,7 @@ bool menu_update(Menu *m, const PadInput *in) {
 void menu_draw(Menu *m) {
 	gfx_rect(0, 0, screen_w, screen_h, 0x040713D8u);
 	draw_panel(PX, PY, PW, PH);
-	text_draw(PX + 24, PY + 14, m->title, 20, C_TEXT, ALIGN_LEFT);
+	text_draw_fit(PX + 24, PY + 14, m->title, 20, C_TEXT, ALIGN_LEFT, PW - 48);
 	float top = PY + 50, lx = PX + 20, rx = PX + PW - 24;
 	gfx_scissor(PX, top - 2, PW, ROWS * ROW_H + 4);
 	int v = 0;
@@ -147,18 +147,24 @@ void menu_draw(Menu *m) {
 		v++;
 		if (y < top - ROW_H || y > top + ROWS * ROW_H) continue;
 		if (it->type == MI_HEADER) {
-			text_draw(lx, y + 8, it->label, 14, C_ACCENT, ALIGN_LEFT);
+			text_draw_fit(lx, y + 8, it->label, 14, C_ACCENT, ALIGN_LEFT, rx - lx);
 			gfx_rect(lx + text_width(it->label, 14) + 10, y + 17, rx - lx - text_width(it->label, 14) - 10, 1, 0x4D86FF50u);
 			continue;
 		}
 		bool s = i == m->sel;
 		if (s) gfx_round_rect(lx - 8, y + 2, rx - lx + 16, ROW_H - 3, 8, 0x4D86FFC8u, 0x2C55C8C8u);
-		text_draw(lx + 6, y + 5, it->label, 15, s ? C_TEXT : C_TEXT_DIM, ALIGN_LEFT);
 		char val[96] = "";
 		if (it->type == MI_TOGGLE) snprintf(val, sizeof(val), "%s", *it->val ? "On" : "Off");
 		else if (it->type == MI_ENUM) snprintf(val, sizeof(val), "%s", it->names[*it->val < 0 ? 0 : *it->val > it->max ? it->max : *it->val]);
 		else if (it->type == MI_INT) snprintf(val, sizeof(val), "%d", *it->val);
 		else if (it->type == MI_TEXT) snprintf(val, sizeof(val), "%s", it->text && *it->text ? it->text : "(none)");
+		/* the label gets whatever room the value leaves */
+		float label_w = rx - lx - 6 - 24;
+		if (*val) {
+			float vw = text_width(val, 15), vmax = (rx - lx) * 0.55f;
+			label_w -= (vw < vmax ? vw : vmax) + (s && it->type != MI_TEXT ? 18 : 0);
+		}
+		text_draw_fit(lx + 6, y + 5, it->label, 15, s ? C_TEXT : C_TEXT_DIM, ALIGN_LEFT, label_w);
 		if (*val) {
 			float maxw = (rx - lx) * 0.55f;
 			text_draw_fit(rx, y + 5, val, 15, s ? C_TEXT : C_TEXT_DIM, ALIGN_RIGHT, maxw);
@@ -229,7 +235,7 @@ void keyboard_update(const PadInput *in) {
 void keyboard_draw(void) {
 	gfx_rect(0, 0, screen_w, screen_h, 0x040713E0u);
 	draw_panel(PX, PY, PW, PH);
-	text_draw(PX + 24, PY + 14, kb_title, 18, C_TEXT, ALIGN_LEFT);
+	text_draw_fit(PX + 24, PY + 14, kb_title, 18, C_TEXT, ALIGN_LEFT, PW - 48);
 	/* text box */
 	gfx_round_rect(PX + 20, PY + 46, PW - 40, 32, 10, 0x0A1030FFu, 0x0A1030FFu);
 	char shown[140];
