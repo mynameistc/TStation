@@ -24,7 +24,7 @@
 #include "text.h"
 #include "ui.h"
 
-#define VERSION "0.7"
+#define VERSION "0.8"
 
 extern unsigned char font_ttf[];
 extern unsigned int size_font_ttf;
@@ -458,8 +458,9 @@ static const char *CREDITS[] = {
 	"A cover-art launcher for PS2 games on the internal hard drive.",
 	"",
 	"#Open PS2 Loader",
-	"TStation starts your games with OPL. OPL is by Ifcaro, jimmikaelkael",
-	"and the ps2homebrew contributors (Academic Free License 3.0).",
+	"TStation has OPL built in and starts your games with it. OPL is by",
+	"Ifcaro, jimmikaelkael and the ps2homebrew contributors",
+	"(Academic Free License 3.0).",
 	"",
 	"#NHDDL",
 	"The hard drive game list and MemCard PRO 2 game ID code are based on",

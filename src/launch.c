@@ -16,7 +16,42 @@
 char opl_path[256] = "";   /* "pfs0:/..." or "pfs1:/..." */
 char neutrino_path[256] = "";
 
-/* Where OPL might be. A path set in tstation.cfg (opl=...) wins. */
+#ifdef EMBED_OPL
+extern unsigned char opl_elf[];
+extern unsigned int size_opl_elf;
+
+/* TStation carries its own OPL. It's written to the OPL partition once (and
+ * again whenever TStation's copy changes) so the PS2's loader can start it. */
+static bool install_builtin_opl(void) {
+	char path[200];
+	snprintf(path, sizeof(path), "%sTSTATION_OPL.ELF", opl_root);
+	FILE *f = fopen(path, "rb");
+	if (f) {
+		fseek(f, 0, SEEK_END);
+		long n = ftell(f);
+		bool same = n == (long)size_opl_elf;
+		if (same) {
+			/* compare the end of the file too, where versions differ */
+			static unsigned char tail[4096];
+			long k = n < 4096 ? n : 4096;
+			fseek(f, n - k, SEEK_SET);
+			same = fread(tail, 1, k, f) == (size_t)k && !memcmp(tail, opl_elf + n - k, k);
+		}
+		fclose(f);
+		if (same) { snprintf(opl_path, sizeof(opl_path), "%s", path); return true; }
+	}
+	f = fopen(path, "wb");
+	if (!f) return false;
+	bool ok = fwrite(opl_elf, 1, size_opl_elf, f) == size_opl_elf;
+	fclose(f);
+	fileXioSync("pfs0:", FXIO_WAIT);
+	if (ok) snprintf(opl_path, sizeof(opl_path), "%s", path);
+	return ok;
+}
+#endif
+
+/* Which OPL starts the games: a path set in tstation.cfg (opl=...) wins, then
+ * TStation's built-in OPL, then an OPL found on the drive. */
 bool launch_find_opl(const char *configured) {
 	char c[300];
 	if (configured && *configured) {
@@ -24,6 +59,9 @@ bool launch_find_opl(const char *configured) {
 		else snprintf(c, sizeof(c), "%s%s", home_dir, configured);
 		if (file_exists(c)) { snprintf(opl_path, sizeof(opl_path), "%s", c); return true; }
 	}
+#ifdef EMBED_OPL
+	if (install_builtin_opl()) return true;
+#endif
 	const char *names[] = { "OPNPS2LD.ELF", "OPL.ELF", "opl.elf" };
 	for (int i = 0; i < 3; i++) {
 		if (*home_dir) {

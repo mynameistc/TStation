@@ -12,7 +12,7 @@ Every push to `main` builds `TStation.zip` and puts it on the **Latest build** r
 
 - A PS2 with the internal hard drive (APA format), games installed in HDLoader format (the way OPL, HDL Dump and OPL Manager install them).
 - FreeMcBoot on the hard drive (or anything else that can start an ELF from it).
-- OPL. Any recent build that can start hard-drive games works, because TStation sends the MemCard PRO 2 game ID itself.
+- Nothing else: TStation has Open PS2 Loader built in (built from source in CI). The first time it runs it writes that OPL to the OPL partition as `TSTATION_OPL.ELF`, which is what the PS2 starts. To use a different OPL build, set `opl=` in `tstation.cfg`.
 - Art in OPL's `ART` folder on the OPL partition, for example from OPL Manager (png or jpg):
   - `<game ID>_COV`: front cover (everywhere)
   - `<game ID>_LAB`: spine (on the carousel's side-on cases)
@@ -22,8 +22,7 @@ Every push to `main` builds `TStation.zip` and puts it on the **Latest build** r
 ## Install
 
 1. Copy the `TStation` folder from the zip to the hard drive, for example to `hdd0:/+OPL/TStation/` with uLaunchELF.
-2. Copy your OPL ELF into the same folder and name it `OPNPS2LD.ELF` (or set `opl=` in `tstation.cfg`).
-3. Add `TSTATION.ELF` to your FreeMcBoot menu (FMCB Configurator), for example `hdd0:+OPL:pfs:/TStation/TSTATION.ELF`.
+2. Add `TSTATION.ELF` to your FreeMcBoot menu (FMCB Configurator), for example `hdd0:+OPL:pfs:/TStation/TSTATION.ELF`.
 
 TStation reads OPL's partition setting from `hdd0:__common/OPL/conf_hdd.cfg`, like OPL does.
 
@@ -69,7 +68,7 @@ OPL's settings files are used from a memory card's `OPL` folder if it has `conf_
 
 ## Credits
 
-- Open PS2 Loader by Ifcaro, jimmikaelkael and the ps2homebrew contributors.
+- Open PS2 Loader by Ifcaro, jimmikaelkael and the ps2homebrew contributors (Academic Free License 3.0), built into TStation.
 - NHDDL by pcm720: the hard-drive game list and MemCard PRO 2 game ID calls are based on it (Academic Free License 3.0).
 - MMCE / mmceman by the ps2-mmce team.
 - PS2SDK and gsKit by the ps2dev team; FreeType, libpng, libjpeg-turbo, zlib.

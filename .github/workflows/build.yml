@@ -4,8 +4,46 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  # Open PS2 Loader is built from this commit and built into TStation
+  OPL_COMMIT: b3a2199795fe89ba7e2dd7b843354472dff2c3eb
+
 jobs:
+  opl:
+    runs-on: ubuntu-latest
+    container: ghcr.io/ps2homebrew/ps2homebrew:main
+    steps:
+      - name: Cached OPL build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: opl-out
+          key: opl-${{ env.OPL_COMMIT }}
+
+      - uses: actions/checkout@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: ps2homebrew/Open-PS2-Loader
+          ref: ${{ env.OPL_COMMIT }}
+          fetch-depth: 0
+          path: opl
+
+      - name: Build OPL
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/opl"
+          cd opl
+          make
+          mkdir -p ../opl-out
+          cp OPNPS2LD.ELF ../opl-out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPL
+          path: opl-out/OPNPS2LD.ELF
+
   build:
+    needs: opl
     runs-on: ubuntu-latest
     container: ghcr.io/ps2dev/ps2dev:latest
     steps:
@@ -13,6 +51,11 @@ jobs:
         run: apk add --no-cache build-base git zip
 
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: OPL
+          path: data
 
       - name: Build
         run: |
